@@ -1,0 +1,8 @@
+
+aiokatcp
+h5py
+numpy
+spead2
+
+katsdpservices[argparse,aiomonitor] @ git+https://github.com/ska-sa/katsdpservices
+katsdptelstate @ git+https://github.com/ska-sa/katsdptelstate
