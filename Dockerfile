@@ -1,5 +1,5 @@
 ARG KATSDPDOCKERBASE_REGISTRY=harbor.sdp.kat.ac.za/dpp
-ARG KATSDPDOCKERBASE_TAG=latest
+ARG KATSDPDOCKERBASE_TAG=install_pinned_ng
 
 FROM $KATSDPDOCKERBASE_REGISTRY/docker-base-build:$KATSDPDOCKERBASE_TAG AS build
 
@@ -33,33 +33,20 @@ USER kat
 # Install dependencies. We need to set library-dirs so that the new libhdf5
 # will be found. We must avoid using the h5py wheel, because it will contain
 # its own hdf5 libraries while we want to link to the system ones.
-
-# Activate the base image virtualenv and make uv available.
-ENV PATH="/home/kat/.local/bin:$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
+ENV PATH="$PATH_PYTHON3" VIRTUAL_ENV="$VIRTUAL_ENV_PYTHON3"
 COPY --chown=kat:kat requirements.txt /tmp/install/requirements.txt
 WORKDIR /tmp/install
 RUN printf '[build_ext]\nlibrary-dirs=/usr/local/lib\n' > setup.cfg
-
-# Rebuild the inherited h5py against our HDF5, even if its version already
-# matches the lock. Disable the cache so a wheel built against a different
-# HDF5 installation cannot be reused. Binary policy belongs on installation,
-# not just on the compile step.
-RUN uv pip compile /tmp/install/requirements.txt \
-        -c /home/kat/docker-base/base-requirements.lock \
-        -o /tmp/install/requirements.lock && \
-    HDF5_DIR=/usr/local uv pip install --no-cache --no-deps \
-        --no-binary h5py --reinstall-package h5py \
-        -r /tmp/install/requirements.lock && \
-    uv pip check
+RUN install_pinned.py --no-binary=h5py -r /tmp/install/requirements.txt
 RUN python -c 'import h5py, os; assert h5py.version.hdf5_version == os.environ["HDF5_VERSION"]; assert h5py.h5fd.DIRECT >= 0'
 
 # Install the current package
 COPY --chown=kat:kat . /tmp/install/katsdpbfingest
 WORKDIR /tmp/install/katsdpbfingest
-
 RUN cp ../setup.cfg . && \
     uv pip install --no-deps . && \
     uv pip check
+
 #######################################################################
 
 FROM $KATSDPDOCKERBASE_REGISTRY/docker-base-runtime:$KATSDPDOCKERBASE_TAG
